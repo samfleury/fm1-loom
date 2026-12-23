@@ -12,7 +12,7 @@
 
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
-       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, NEF };
+       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, EF_MACKITY, NEF };
 enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, NEFG };   /* the groups (PRESETS steps through them) */
 extern const char *const EFG_NAME[NEFG];
 /* how a knob's value reads: 00..99, a percentage, bipolar (64 = 0), the LFO's rate (synced divisions, then Hz), one of

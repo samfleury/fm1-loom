@@ -4,6 +4,7 @@
  * it. (-ffp-contract=off: the arithmetic's order is the sound; keep it as it is when moving code.) */
 #include "efx.h"
 #include "fastmath.h"
+#include "mackity.h"
 
 #define EFX_SR 44100.0f
 #define INV_SR (1.0f / EFX_SR)
@@ -24,11 +25,11 @@ const char *const EFG_NAME[NEFG] = {"", "dirt", "color", "movement", "space"};
 /* the knobs' names, by number (efx_info_t word) */
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
-       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, NW };
+       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, W_DRIVE, NW };
 static const char *const WORD[NW] = {"-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
                                      "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "freq", "feedback",
                                      "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
-                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync"};
+                                     "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync", "drive"};
 #define KN(a, b, c) {W_##a, W_##b, W_##c
 #define XS(a, b, c, d) W_##a, W_##b, W_##c, W_##d}
 const efx_info_t EFX[NEF] = {
@@ -72,10 +73,12 @@ const efx_info_t EFX[NEF] = {
                                               * until then, 100 40 44, damp 72) */
     {"gate", EFG_MOVE, 0, KN(PATTERN, RATE, LENGTH), XS(VARY, SMOOTH, SWING, NONE), {1, 45, 114},
      {EK_LIST, EK_DIV, EK_PCT}, {0, 19, 0, 0}},   /* (trance, 1/16, 90 % open; 1 ms) */
+    [EF_MACKITY] = {"mackity", EFG_DIRT, 0, KN(DRIVE, LEVEL, NONE), XS(NONE, NONE, NONE, NONE), {20, 60, 0},
+                   {EK_PCT, EK_PCT, EK_NN}, {0, 0, 0, 0}},
 };
 #undef KN
 #undef XS
-const uint8_t EFX_ORDER[NEF] = {EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI,
+const uint8_t EFX_ORDER[NEF] = {EF_OFF, EF_DRIVE, EF_RAT, EF_MACKITY, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI,
                                 EF_TREMOLO, EF_GATE, EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY,
                                 EF_RUMBLE, EF_REVERB};
 const char *efx_knob_name(int ef, int k)
@@ -2353,6 +2356,22 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
             ph += dph * (float)m;
             ph -= fm_floorf(ph);
         }
+        break;
+    }
+    case EF_MACKITY: {
+        _Static_assert(sizeof st->z >= 14 * sizeof(float), "Mackity state fits the insert");
+        if (!n)
+            break;
+        const float a = fm_clampf(k0, 0.0f, 1.0f) * 10.0f;
+        const float target = fm_clampf(k1, 0.0f, 1.0f);
+        /* z[12]: shared output gain; z[13]: initialised (gain zero is valid). */
+        const float out = z[13] != 0.0f ? z[12] : target;
+        const float end = out != target ? ramp_to(out, target, (int)n) : target;
+        const float step = out != end ? (end - out) / (float)n : 0.0f;
+        mackity_channel(bl, n, z, a * a, out, step);
+        mackity_channel(br, n, z + 6, a * a, out, step);
+        z[12] = end;
+        z[13] = 1.0f;
         break;
     }
     case EF_RAT: {                               /* z[4c..4c+3]: the input high-pass's low, the op-amp's, the last input
