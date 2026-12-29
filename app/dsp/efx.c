@@ -4,6 +4,7 @@
  * it. (-ffp-contract=off: the arithmetic's order is the sound; keep it as it is when moving code.) */
 #include "efx.h"
 #include "fastmath.h"
+#include "mackity.h"
 
 #define EFX_SR 44100.0f
 #define INV_SR (1.0f / EFX_SR)
@@ -24,16 +25,16 @@ NAMES(EFG_NAME, NEFG, "", "dirt", "color", "movement", "space");
 /* the knobs' names, by number (efx_info_t word) */
 enum { W_NONE, W_AMOUNT, W_TONE, W_DISTORT, W_FILTER, W_LEVEL, W_BIAS, W_WHICH, W_DEPTH, W_RATIO, W_PIVOT, W_TILT, W_RATE,
        W_BITS, W_SMOOTH, W_WIDTH, W_PAN, W_FREQ, W_FEEDBACK, W_VIBRATO, W_MODE, W_SENSE, W_RESO, W_DECAY, W_TIME,
-       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, NW };
+       W_REPEATS, W_FINE, W_WOBBLE, W_SMEAR, W_SIZE, W_DAMP, W_TYPE, W_PATTERN, W_LENGTH, W_VARY, W_SWING, W_STYLE, W_SYNC, W_BASS, W_TREBLE, NW };
 NAMES(EFX_WORD, NW, "-", "amount", "tone", "distort", "filter", "level", "bias", "bits/rate", "depth", "ratio",
                     "pivot", "tilt", "rate", "bits", "smooth", "width", "pan", "frequency", "feedback",
                     "vibrato", "mode", "sense", "reso", "decay", "time", "repeats", "fine", "wobble",
-                    "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync");
+                    "smear", "size", "damp", "type", "pattern", "length", "vary", "swing", "style", "sync", "bass", "treble");
 #define KN(a, b, c) {W_##a, W_##b, W_##c
 #define XS(a, b, c, d) W_##a, W_##b, W_##c, W_##d}
 NAMES(EF_N, NEF, "off", "drive", "rat", "fold", "crush", "ring", "tilt", "tape", "sampler", "lofi",
                  "tremolo", "phaser", "univibe", "chorus", "juno", "autowah", "delay", "rumble",
-                 "reverb", "gate");
+                 "reverb", "gate", "mackEQ");
 const efx_info_t EFX[NEF] = {
     {EFG_NONE, 0, KN(NONE, NONE, NONE), XS(NONE, NONE, NONE, NONE), {0, 0, 0}, {EK_NN, EK_NN, EK_NN}, {0, 0, 0, 0}},
     {EFG_DIRT, 0, KN(AMOUNT, TONE, NONE), XS(NONE, NONE, NONE, NONE), {64, 64, 0}, {EK_PCT, EK_BIP, EK_NN},
@@ -75,12 +76,14 @@ const efx_info_t EFX[NEF] = {
                                               * until then, 100 40 44, damp 72) */
     {EFG_MOVE, 0, KN(PATTERN, RATE, LENGTH), XS(VARY, SMOOTH, SWING, NONE), {1, 45, 114},
      {EK_LIST, EK_DIV, EK_PCT}, {0, 19, 0, 0}},   /* (trance, 1/16, 90 % open; 1 ms) */
+    {EFG_DIRT, 0, KN(AMOUNT, BASS, TREBLE), XS(LEVEL, NONE, NONE, NONE), {64, 64, 64},
+     {EK_PCT, EK_BIP, EK_BIP}, {127, 0, 0, 0}},
 };
 #undef KN
 #undef XS
-const uint8_t EFX_ORDER[NEF] = {EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI,
-                                EF_TREMOLO, EF_GATE, EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY,
-                                EF_RUMBLE, EF_REVERB};
+const uint8_t EFX_ORDER[NEF] = {EF_OFF, EF_DRIVE, EF_MACKITY, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE,
+                                EF_SAMPLER, EF_LOFI, EF_TREMOLO, EF_GATE, EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO,
+                                EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB};
 const char *efx_knob_name(int ef, int k)
 {
     int w = ef >= 0 && ef < NEF && k >= 0 && k < 7 ? EFX[ef].word[k] : W_NONE;
@@ -694,6 +697,7 @@ int efx_need(int ef, int mode, int send)
     case EF_PHASER: return mode == 1 || mode == 2;   /* (jet, deep: a line; mode its STYLE) */
     case EF_TAPE: return send ? 1 : 0;        /* (its wow's line, a send's or the master's: a track's bends its voices,
                                                * a kit's has none) */
+    case EF_MACKITY: return 1; /* MackEQ filter state, no delay line */
     case EF_RUMBLE: return 2;
     case EF_DELAY:
         if (mode > 0)                         /* (its mode: the blocks it asks for, efx_delay_blocks) */
@@ -2797,6 +2801,84 @@ static inline float glide_to(float v, float t, float f)   /* f of the way to t; 
     v += (t - v) * f;
     return fm_fabsf(t - v) < 0.02f ? t : v;
 }
+/* Keep the LOOM Amount taper and reach Airwindows' 100x at the top. */
+static inline float mackeq_gain(float a)
+{
+    return 0.25f * in_exp2(a * (7.0f / 127.0f) + fm_maxf(a - 64.0f, 0.0f) * (1.64385619f / 63.0f));
+}
+static inline float mackeq_band(float k)
+{
+    return k <= 64.0f ? k * (0.5f / 64.0f) : 0.5f + (k - 64.0f) * (0.5f / 63.0f);
+}
+static inline float mackeq_start_pad(float a, float g)
+{
+    /* First block before the detector has audio, and the static picture. */
+    const float r = mackity_clip(4.0f * mackity_clip(g * CH_REF));
+    return 0.5f * CH_REF / r * (1.0f - a * (0.25f / 127.0f));
+}
+static mackeq_kn_t mackeq_controls(const efx_slot_t *sl, float makeup)
+{
+    const float a = fm_clampf(sl->g[0], 0.0f, 127.0f), gain = mackeq_gain(a);
+    const float b = mackeq_band(fm_clampf(sl->g[1], 0.0f, 127.0f));
+    const float t = mackeq_band(fm_clampf(sl->g[2], 0.0f, 127.0f));
+    return (mackeq_kn_t){gain, makeup * sl->ph * (1.0f / 127.0f), sl->gm * (1.0f / 127.0f),
+                        4.0f * b * b, fm_sqrtf(b), 4.0f * t * t, fm_sqrtf(t)};
+}
+static __attribute__((noinline)) void mackeq_slot(efx_slot_t *sl, int16_t *mem, float *bl, float *br, uint32_t n)
+{
+    _Static_assert((2 * MACKEQ_STATE + 3) * sizeof(float) <= EFX_BLOCK, "MackEQ state fits the pool block");
+    if (!n || !mem)
+        return;
+    float *z = (float *)(void *)mem;
+    const float f = (float)n / ((float)n + EFX_GLIDE_N), inv = 1.0f / (float)n;
+    /* Stereo-linked ratio of dry to pre-Level wet RMS, from earlier audio.
+     * Average power over ~30 ms, hold below -80 dBFS and limit correction.
+     * Ramp the pad, never the clipping threshold or the dry path. */
+    float *m = z + 2 * MACKEQ_STATE;
+    float power[2] = {0.0f, 0.0f};
+    const float a = fm_clampf(sl->g[0], 0.0f, 127.0f);
+    const float gain = m[2] > 0.0f ? m[2] : mackeq_start_pad(a, mackeq_gain(a));
+    const float want = !sl->fo && m[0] > 1e-8f && m[1] > 1e-8f
+                       ? fm_clampf(fm_sqrtf(m[0] / m[1]), 0.0625f, 2.0f) : gain;
+    const float next = gain + f * (want - gain);
+    const mackeq_kn_t v = mackeq_controls(sl, gain);
+    mackeq_kn_t d = {0};
+    /* ph is unused by this effect: keep the gliding Level extra there. */
+    if (next != gain || sl->fo || sl->gm != (float)sl->mix || sl->g[0] != sl->k[0] || sl->g[1] != sl->k[1] ||
+        sl->g[2] != sl->k[2] || sl->ph != (float)sl->xt[0]) {
+        if (!sl->fo) {
+            for (int i = 0; i < 3; i++)
+                sl->g[i] = glide_to(sl->g[i], sl->k[i], f);
+            sl->ph = glide_to(sl->ph, (float)sl->xt[0], f);
+        }
+        sl->gm = sl->fo ? 0.0f : glide_to(sl->gm, (float)sl->mix, f);
+        const mackeq_kn_t e = mackeq_controls(sl, next);
+        d = (mackeq_kn_t){(e.gain - v.gain) * inv, (e.pad - v.pad) * inv, (e.mix - v.mix) * inv,
+                          (e.bg - v.bg) * inv, (e.bo - v.bo) * inv, (e.hg - v.hg) * inv, (e.ho - v.ho) * inv};
+    }
+    mackeq_channel(bl, n, z, v, &d, power);
+    mackeq_channel(br, n, z + MACKEQ_STATE, v, &d, power);
+    if (power[0] * (0.5f * inv) > 1e-8f) {
+        const float avg = 0.5f / ((float)n + 1323.0f), keep = 1.0f - 2.0f * avg * (float)n;
+        m[0] = fm_flush(m[0] * keep + power[0] * avg);
+        m[1] = fm_flush(m[1] * keep + power[1] * avg);
+    }
+    m[2] = next;
+}
+
+/* Static, peak-normalised mid-band transfer for the picture, not audio gain.
+ * Calculate the Amount taper once per redraw; there is no EQ frequency sweep. */
+void efx_mackeq_drive_pic(int amount, int mix, float *y, int steps)
+{
+    const float g = mackeq_gain((float)amount);
+    const float norm = 1.0f / mackity_clip(4.0f * mackity_clip(g));
+    const float wet = (float)mix * (1.0f / 127.0f), dx = 2.0f / (float)steps;
+    for (int i = 0; i <= steps; i++) {
+        const float x = i * dx - 1.0f;
+        y[i] = x + wet * (norm * mackity_clip(4.0f * mackity_clip(g * x)) - x);
+    }
+}
+
 int efx_slot_want(efx_slot_t *sl, int ef, int mode)
 {
     const int was = sl->ef, wmode = was == EF_REVERB && sl->xt[0] < NRV ? sl->xt[0] : 0;
@@ -2910,12 +2992,12 @@ void efx_slot_run(efx_slot_t *sl, int both, float bpm, const float *in, int16_t 
         for (j = 0; j < (uint32_t)sizeof sl->u; j++)
             b[j] = 0;
         sl->cef = 0xFFu;
-        sl->ph = 0.0f;
+        sl->ph = ef == EF_MACKITY ? (float)sl->xt[0] : 0.0f;
         sl->zef = (uint8_t)ef;
         for (j = 0; j < 3; j++)
             sl->g[j] = sl->k[j];
         sl->gm = sl->live && !grown ? 0.0f : (float)sl->mix;   /* (a delay grown: at its mix, its line empty) */
-        sl->rise = sl->live && !efx_is_char(ef) ? EFX_RISE : 0;
+        sl->rise = sl->live && !efx_is_char(ef) && ef != EF_MACKITY ? EFX_RISE : 0;
     }
     for (j = 0; !sl->live && j < n; j++)         /* (live once sound comes through it) */
         sl->live = bl[j] != 0.0f || br[j] != 0.0f;
@@ -2925,6 +3007,10 @@ void efx_slot_run(efx_slot_t *sl, int both, float bpm, const float *in, int16_t 
             for (j = 0; j < n; j++)
                 bl[j] *= d, br[j] *= d;
         }
+        return;
+    }
+    if (ef == EF_MACKITY) {
+        mackeq_slot(sl, mem, bl, br, n);
         return;
     }
     if (ef == EF_GATE)

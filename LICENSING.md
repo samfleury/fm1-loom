@@ -56,6 +56,7 @@ endorsed by or derived from teenage engineering; the name is only used descripti
 | The x models in `app/dsp/drumline.c` (x kick, x snare, x hat, x clap, x tom, x rim, x fm, x noise: `x_start`, `x_render`) | ported from [MACHINEDRUM](https://github.com/Omodaka9375/machinedrum) (`src/drums.js`, `src/audio.js`), Copyright (c) 2026 Branislav Đalić | MIT (below) |
 | sophie in `app/dsp/drumline.c` (`sophie_start`, `sophie_render`) | ported from [Sophie](https://github.com/mestela/schwung-sophie) (`src/dsp/sophie.c`), Copyright (c) 2026 Matt Estela and the digisophie contributors, through SPH-16's port | MIT (below) |
 | `app/dsp/digisophie.c`, `digisophie.h`, `digisophie_sin.inc` (clang) | [digisophie](https://github.com/soejrd/digisophie) (`sophie.c`), Copyright (c) 2026 Matt Estela, unchanged | MIT (below) |
+| `app/dsp/mackity.h` | [Airwindows MackEQ](https://github.com/airwindows/airwindows/blob/d22a25b7f7c0c8c05e9f3ae480e7f1da9769f49d/plugins/LinuxVST/src/MackEQ/MackEQProc.cpp), by Chris Johnson; 44.1 kHz float port with LOOM-8 gain staging | MIT (notice in the header) |
 
 ## Third-party material
 

@@ -150,6 +150,7 @@ ABOUT = [
     'a throbbing vintage phase', 'two voices swaying apart', "the Juno's chorus",
     'a filter opened as you play', 'rhythmic echoes', 'a dark, ducking tail',
     '', 'rhythmic chopping',
+    "a 90's underground mixer's drive and EQ",
 ]
 
 # Tier 0 (always compiled): STD + shared cold UI & screen-reader strings

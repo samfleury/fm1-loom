@@ -4,7 +4,7 @@ wait 300
 track 2
 tap FX
 wait 300
-turn PRESET 10
+turn PRESET 11
 wait 300
 expect par2.ctype 10
 turn PRESET 1
