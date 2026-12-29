@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from card_identity import CARD_DIR, CARD_ID
+
 SRC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SRC / "base" / "tools"))
 import changelog  # noqa: E402  (what's new: the releases' notes)
@@ -87,7 +89,8 @@ SITE_CSS = """<style>
 </style>""" % (tokens(PALETTE["light"]), tokens(PALETTE["dark"]), tokens(PALETTE["dark"]))
 
 SECTIONS = [("emu/", "Try it"), ("manual/", "Manual"), ("install/", "Install"), ("samples/", "Samples"), ("presets/", "Presets"),
-            ("backup/", "Backup"), ("export/", "Export"), ("changes/", "What's new")]   # (no Mirror since 0.19: the firmware has no mirroring)
+            ("backup/", "Backup"), ("export/", "Export"), ("changes/", "What's new"),
+             ("themes/", "Themes")]   # (no Mirror since 0.19: the firmware has no mirroring)
 
 
 # what's new: the notes on the installers' pages and on changes/ (tools/changelog.py)
@@ -219,9 +222,6 @@ owners; LOOM-8 is not affiliated with any of them.</p>
 </body>
 </html>
 """
-
-
-CARD_ID = "FM-1_16"                             # the card build's identity (tools/card_conf.py id_prefix)
 
 
 def both_extras():
@@ -370,7 +370,7 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     card = Path(card)
     raw = card.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_16\d{6}", product):
+    if not re.fullmatch(re.escape(CARD_ID) + r"\d{6}", product):
         raise SystemExit(f"{card}: identity {product!r}: make a release card build (./build.sh --card --release X.Y)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{card}: no update loader in it")
@@ -406,6 +406,21 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     factory_files(out)
     sampler_files(out)
     return name
+
+
+def themes_page(out):
+    """Theme editor and the same card transport as the Samples page, without a firmware build."""
+    d = Path(out) / "themes"
+    d.mkdir(parents=True, exist_ok=True)
+    page = (SRC / "app" / "web" / "themes" / "index.html").read_text(encoding="utf-8")
+    for marker in ("/*LIB*/", "/*CARD_DIR*/ null", "<!--THEME_DIR-->"):
+        if page.count(marker) != 1:
+            raise SystemExit(f"app/web/themes/index.html must contain {marker} once")
+    lib = ("const themesTransport = (() => {\n" + base_site.ports_js() + "\n" + files_js() +
+           "\nreturn { findCard, chooseDrive };\n})();")
+    page = (page.replace("/*LIB*/", lib).replace("/*CARD_DIR*/ null", json.dumps(CARD_DIR))
+            .replace("<!--THEME_DIR-->", html.escape(CARD_DIR + "/THEMES/")))
+    (d / "index.html").write_text(dress(page, "themes/"), encoding="utf-8")
 
 
 def main(pkg, version, out, card=None):
@@ -566,6 +581,7 @@ def main(pkg, version, out, card=None):
     shutil.copytree(SRC / "app" / "web" / "words", out / "words")
     (out / "changes").mkdir()
     (out / "changes" / "index.html").write_text(changelog.page(rel, REPO, CHANGES_STYLE), encoding="utf-8")
+    themes_page(out)
     pages = [("index.html", ""), ("manual/index.html", "manual/"), ("install/index.html", "install/"),
              ("backup/index.html", "backup/"), ("samples/index.html", "samples/"),
              ("export/index.html", "export/"), ("emu/index.html", "emu/"), ("changes/index.html", "changes/")]
@@ -579,6 +595,9 @@ def main(pkg, version, out, card=None):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--themes-preview":
+        themes_page(sys.argv[2])
+        sys.exit(0)
     if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:5])

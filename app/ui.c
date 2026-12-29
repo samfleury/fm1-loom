@@ -3672,8 +3672,8 @@ static void setup_knob(int k, int32_t e)
         seq.clock = proj.clock = CLOCK_AT[clampi(CLOCK_POS[proj.clock % SEQ_NCLK] + (e > 0 ? 1 : -1), 0, SEQ_NCLK - 1)];
     else if (k == 2)
         seq.send_notes = proj.send_notes = (uint8_t)(e > 0);
-    else
-        theme_step(e > 0 ? 1 : -1);              /* the theme */
+    else if (!theme_step(e > 0 ? 1 : -1))        /* (the card marks it dirty when loaded) */
+        return;
     mark_dirty();
 }
 static void debug_knob(int k, int32_t e)         /* Debug: KNOB 1 the cores */
@@ -5159,8 +5159,8 @@ static void list_change_do(int32_t e)
         loop_lead = (uint8_t)(d > 0 ? (loop_lead < 8 ? loop_lead * 2 : 8) : (loop_lead > 2 ? loop_lead / 2 : 2));
         break;
     case A_THEME:
-        theme_step(d);
-        mark_dirty();
+        if (theme_step(d))
+            mark_dirty();
         break;
     case A_LARGE_TYPE:                           /* ("on (reinstall)" while L's data is missing: drawn from B) */
         large_type_set(d > 0);
