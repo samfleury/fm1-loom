@@ -8385,7 +8385,9 @@ static void draw_slot(int pg)
     else if (ef != EF_REVERB)
     {
         bpe_cat(t, ABOUT_OFF[ef]);
-        if (LARGE)
+        if (LARGE && ef == EF_MACKITY)
+            ui_wrap(1, 56, t, FWCAP(FT_LXS, 238, CK_DIM, 0));
+        else if (LARGE)
             ui_t(1, 62, t, FSPEC(FT_XS, AL_L, CK_DIM));
         else
             ui_wrap(1, 38, t, FWCAP(FT_XS, x0 - 5, CK_DIM, 0));   /* (clear of the picture: two lines, #113) */
@@ -8428,6 +8430,38 @@ static void draw_slot(int pg)
         }
         for (i = 0; i <= w; i++)
             pen_to(&pn, (float)(x0 + i), ys[i], ef == EF_OFF ? K_DIM : K_NOW);
+    } else if (ef == EF_MACKITY) {
+        /* Drive transfer over two independent, bipolar EQ indicators:
+         * Bass on the left, Treble on the right, 64 at the centre line. */
+        enum { STEPS = 24 };
+        float y[STEPS + 1];
+        const int32_t span = w - 1, gh = hh - (LARGE ? 6 : 0), mid = y0 + gh / 2;
+        const float scale = (float)(gh / 2 - 6) / 1.2f;
+        const int bass = p[TP_SLOT[q][SL_K2]], treble = p[TP_SLOT[q][SL_K3]];
+        const int amount = p[TP_SLOT[q][SL_K1]], wet = p[TP_SLOT[q][SL_MIX]];
+        pen_t dry = {0}, driven = {0};
+        efx_mackeq_drive_pic(amount, wet, y, STEPS);
+        const int32_t half = w / 2, reach = gh / 2 - 6;
+        const int eq[2] = {bass, treble};
+        for (int i = 0; i < 2; i++) {
+            const int v = eq[i] - 64;
+            const int32_t x = x0 + (i ? half + 1 : 0);
+            const int32_t bw = i ? w - half - 1 : half;
+            const int32_t up = (v * reach + 31) / 63;
+            const int32_t dn = (-v * reach + 32) / 64;
+            if (v > 0 && up > 0)
+                ui_r(x, mid - up, bw, HRC(up, 0, CK_TINT));
+            else if (v < 0 && dn > 0)
+                ui_r(x, mid + 1, bw, HRC(dn, 0, CK_TINT));
+        }
+        ui_hline(x0, mid, w);
+        ui_r(x0 + half, y0, 1, HRC(gh, 0, CK_LINE));
+        for (int i = 0; i <= STEPS; i++) {
+            const float x = (float)(x0 + i * span / STEPS);
+            const float in = (float)i * (2.0f / STEPS) - 1.0f;
+            pen_to(&dry, x, (float)mid - scale * in, K_FAINT);
+            pen_to(&driven, x, (float)mid - scale * y[i], K_NOW);
+        }
     } else if (ef == EF_TREMOLO) {
         float d = k1 * 0.5f, pn = k2 * 0.5f;
         pen_t pl = {0}, pr = {0};

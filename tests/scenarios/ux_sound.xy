@@ -44,6 +44,19 @@ spin K3 -20
 wait 60
 shot d10c_drive_more.png
 turn PRESET 1
+expect par2.30 20 # MackEQ follows Drive
+expect par2.camt 64
+expect par2.ctone 64
+expect par2.s1x1 127
+wait 60
+shot d10c1_mackeq.png
+tap SEL
+row LEVEL
+turn ALGO -1
+expect par2.s1x1 126
+expect par2.ctone 64 # Level is not knob 2
+tap HOME
+turn PRESET 1
 expect par2.30 2
 wait 60
 shot d10c2_rat.png
@@ -77,7 +90,7 @@ turn PRESET 1
 expect par2.30 8
 wait 60
 shot d10l_sampler.png
-turn PRESET -8
+turn PRESET -9
 expect par2.30 0
 turn SELECT 1
 expect page Insert_2

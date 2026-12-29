@@ -71,7 +71,7 @@ expect page Insert_1
 wait 40
 shot character.png
 param 3 30 0
-turn PRESET 2
+turn PRESET 3
 expect par3.30 2
 wait 40
 shot character_fold.png
@@ -145,7 +145,7 @@ wait 40
 shot master.png
 turn SELECT 1
 expect page Master_FX
-turn PRESET 7
+turn PRESET 8
 expect mst.color 7
 wait 40
 shot master_color_tape.png
@@ -153,7 +153,7 @@ turn PRESET 1
 expect mst.color 8
 wait 40
 shot master_color_sampler.png
-turn PRESET -8
+turn PRESET -9
 expect mst.color 0
 turn SELECT 1
 expect page Master_Filter

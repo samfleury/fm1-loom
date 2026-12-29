@@ -13,7 +13,7 @@
 
 /* ---- the catalog: numbers fixed, a new effect only ever appended ---- */
 enum { EF_OFF, EF_DRIVE, EF_RAT, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER, EF_LOFI, EF_TREMOLO,
-       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, NEF };
+       EF_PHASER, EF_UNIVIBE, EF_CHORUS, EF_JUNO, EF_AUTOWAH, EF_DELAY, EF_RUMBLE, EF_REVERB, EF_GATE, EF_MACKITY, NEF };
 enum { EFG_NONE, EFG_DIRT, EFG_COLOR, EFG_MOVE, EFG_SPACE, NEFG };   /* the groups (PRESETS steps through them) */
 NAMES_EXT(EFG_NAME, NEFG);
 /* how a knob's value reads: 00..99, a percentage, bipolar (64 = 0), the LFO's rate (synced divisions, then Hz), one of
@@ -340,5 +340,6 @@ void efx_slot_run(efx_slot_t *sl, int both, float bpm, const float *in, int16_t 
  * knobs, mix and extras as they were), then ef from dry. Returns the effect to run */
 int efx_slot_want(efx_slot_t *sl, int ef, int mode);
 float efx_rumble_secs(float k);                  /* rumble's decay knob (0..127): its RT60, seconds */
+void efx_mackeq_drive_pic(int amount, int mix, float *y, int steps);
 float efx_sin(float ph);                         /* (out of line: a sine of turns, a one-pole's coefficient at hz) */
 float efx_op_coef(float hz);
