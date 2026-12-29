@@ -2121,7 +2121,7 @@ static int mod_target_ok(int tgt, int p)
         (tp_is_dkey(p) && ((p - TP_DRUM0) % DP_N == DP_MODEL || (p - TP_DRUM0) % DP_N == DP_FTYPE)))
         return 0;
     in = tp_info_par(p, proj.trk[tgt].par);
-    if (tgt < NTRK && ((p >= TP_PLAYER && p <= TP_P4) || (p >= TP_AP1 && p <= TP_AP4) || p == TP_RUP))
+    if (tgt < NTRK && (p == TP_PLAYER || tp_is_player_control(p)))
         return in && txt0(TXT(in->name)) && txt0(TXT(in->name)) != '-';   /* (the player's: named values too, step by
                                                       * step as a lock) */
     return in && txt0(TXT(in->name)) && txt0(TXT(in->name)) != '-' && in->kind != PK_NAMES && in->kind != PK_SAMPLE &&
@@ -4205,9 +4205,14 @@ static void card_paint(int i)
 }
 
 /* ------------------------------------------------------------- lists --- */
-static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices */
+static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices, on
+                                                   * LOOM-8 SD a sample knob (the card's files: #174) */
 {
     const int k = lst.row[i].kind, id = lst.row[i].id;
+#if LOOM_CARD
+    if (k == LK_KNOB)
+        return list_row_sample(i);
+#endif
     return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
 }
 static __attribute__((noinline)) void list_add(const char *name, const char *val, int kind, int id)
