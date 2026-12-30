@@ -121,6 +121,8 @@ tap GLO
 tap SEL
 row THEME
 turn ALGO 1
+expect theme 3
+turn ALGO 1
 row NOTES OUT
 turn ALGO -1
 tap GLO
